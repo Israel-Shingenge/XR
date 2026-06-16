@@ -4,15 +4,21 @@ public class SignallerAnimator : MonoBehaviour
 {
     [Header("Targets")]
     [SerializeField] private Transform ostrichTarget; // Drag the Ostrich object here
+    [SerializeField] private Transform eggTarget;     // Drag the Egg object here
 
-    [Header("Distance Thresholds (Meters)")]
-    [Tooltip("Distance where the signaler notices the ostrich and enters 'Looking' state.")]
+    [Header("Distance Thresholds (Meters from Egg)")]
+    [Tooltip("Distance from egg where the signaler notices the ostrich and enters 'Looking' state.")]
     [SerializeField] private float lookDistance = 25.0f;
     
-    [Tooltip("Distance where danger is critical; signaler enters 'Waving' state to warn the thief.")]
+    [Tooltip("Distance from egg where danger is critical; signaler enters 'Waving' state to warn the thief.")]
     [SerializeField] private float waveDistance = 8.0f;
 
+    [Header("Animation Stability")]
+    [Tooltip("How many seconds the signaller will force-continue waving after the ostrich leaves the zone.")]
+    [SerializeField] private float waveStayActiveDuration = 3.0f;
+
     private Animator animator;
+    private float waveTimer = 0f; // Tracks how much waving time is left
 
     void Start()
     {
@@ -22,29 +28,47 @@ public class SignallerAnimator : MonoBehaviour
         {
             Debug.LogError("SignallerStealthAI: Please assign the Ostrich Target in the Inspector!");
         }
+
+        if (eggTarget == null)
+        {
+            Debug.LogError("SignallerStealthAI: Please assign the Egg Target in the Inspector!");
+        }
     }
 
     void Update()
     {
-        if (ostrichTarget == null || animator == null) return;
+        if (ostrichTarget == null || eggTarget == null || animator == null) return;
 
-        // Calculate direct distance between Signaller and the Ostrich
-        float distanceToOstrich = Vector3.Distance(transform.position, ostrichTarget.position);
+        // 1. Calculate direct distance between the EGG and the Ostrich
+        float distanceToEgg = Vector3.Distance(eggTarget.position, ostrichTarget.position);
 
-        // State Logic Machine based on proximity
-        if (distanceToOstrich <= waveDistance)
+        // 2. Tick down the wave safety timer over real-time
+        if (waveTimer > 0f)
         {
-            // CRITICAL ZONE: Ostrich is very close. Wave violently to warn the boy.
+            waveTimer -= Time.deltaTime;
+        }
+
+        // 3. If the ostrich enters the danger zone, reset/refresh the waving timer back to max
+        if (distanceToEgg <= waveDistance)
+        {
+            waveTimer = waveStayActiveDuration;
+        }
+
+        // 4. State Logic Machine
+        // The signaller waves if the ostrich is directly in the zone OR if our countdown timer is still running
+        if (distanceToEgg <= waveDistance || waveTimer > 0f)
+        {
+            // CRITICAL ZONE: Wave violently to warn the boy!
             SetStealthState(look: true, wave: true);
         }
-        else if (distanceToOstrich <= lookDistance)
+        else if (distanceToEgg <= lookDistance)
         {
-            // WARNING ZONE: Ostrich is in range, track it intently.
+            // WARNING ZONE: Ostrich is approaching the egg area, track it intently.
             SetStealthState(look: true, wave: false);
         }
         else
         {
-            // SAFE ZONE: Ostrich is far away. Relax into idle.
+            // SAFE ZONE: Ostrich is completely gone. Relax into idle.
             SetStealthState(look: false, wave: false);
         }
     }
@@ -58,25 +82,23 @@ public class SignallerAnimator : MonoBehaviour
         animator.SetBool("IsWaving", wave);
     }
 
-    // Visualizes the zones in the Unity Scene view for easy debugging/balancing!
     private void OnDrawGizmosSelected()
     {
-        // Red wire sphere for critical warning zone (Waving)
-        Gizmos.color = Color.red;
-        Gizmos.DrawWireSphere(transform.position, waveDistance);
+        if (eggTarget != null)
+        {
+            Gizmos.color = Color.red;
+            Gizmos.DrawWireSphere(eggTarget.position, waveDistance);
 
-        // Yellow wire sphere for caution zone (Looking)
-        Gizmos.color = Color.yellow;
-        Gizmos.DrawWireSphere(transform.position, lookDistance);
+            Gizmos.color = Color.yellow;
+            Gizmos.DrawWireSphere(eggTarget.position, lookDistance);
+        }
     }
 
     public bool IsWavingActive()
     {
-        Animator anim = GetComponent<Animator>();
-        if (anim != null)
+        if (animator != null)
         {
-            // This checks if the "IsWaving" boolean in your Signaller's Animator is currently true
-            return anim.GetBool("IsWaving");
+            return animator.GetBool("IsWaving");
         }
         return false;
     }

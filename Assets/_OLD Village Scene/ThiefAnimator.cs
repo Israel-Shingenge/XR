@@ -8,13 +8,16 @@ public class ThiefAnimator : MonoBehaviour
     [SerializeField] private SignallerAnimator signallerAI; 
 
     [Tooltip("Drag the Ostrich character here.")]
-    [SerializeField] private Transform ostrichTransform;     
+    [SerializeField] private Transform ostrichTransform;    
 
     [Tooltip("Drag the Egg item here.")]
     [SerializeField] private Transform eggTarget;            
 
     [Tooltip("Create an empty GameObject where the thief runs to escape, and drag it here.")]
     [SerializeField] private Transform escapeTarget;         
+
+    [Tooltip("Drag the GameObject with the StealthLevelManager script here.")]
+    [SerializeField] private StealthLevelManager levelManager; 
 
     [Header("Movement Settings")]
     [Tooltip("Speed while crawling or grabbing.")]
@@ -27,7 +30,7 @@ public class ThiefAnimator : MonoBehaviour
     [SerializeField] private float initialDelay = 3.0f;   
 
     [Tooltip("If the ostrich gets closer than this distance when checking, it's Game Over.")]
-    [SerializeField] private float caughtRadius = 3.5f;     
+    [SerializeField] private float caughtRadius = 1.5f;    // Increased default slightly for easier balancing
 
     private Animator animator;
     private bool isRunningAway = false;
@@ -47,6 +50,11 @@ public class ThiefAnimator : MonoBehaviour
             return;
         }
 
+        if (levelManager == null)
+        {
+            Debug.LogError("ThiefStealthAI: Please assign the Stealth Level Manager in the Inspector!");
+        }
+
         // Begin the stealth sequence loop
         StartCoroutine(ThiefSequenceRoutine());
     }
@@ -57,6 +65,7 @@ public class ThiefAnimator : MonoBehaviour
         // STEP 1: INITIAL WAIT & START
         // ==========================================
         yield return new WaitForSeconds(initialDelay);
+        if (isCaught) yield break; // Safety check if caught during start delay
         animator.SetTrigger("StartMoving"); // idle -> kneel -> crawl
 
         bool hasClearance = false;
@@ -66,6 +75,8 @@ public class ThiefAnimator : MonoBehaviour
         // ==========================================
         while (!hasClearance)
         {
+            if (isCaught) yield break;
+
             currentState = ThiefState.Crawling;
             animator.SetBool("IsSpottedOrPausing", false);
             
@@ -73,10 +84,14 @@ public class ThiefAnimator : MonoBehaviour
             float crawlTimer = 0f;
             while (crawlTimer < 3.0f)
             {
+                if (isCaught) yield break; // Instantly aborts walking if caught frame-by-frame
+
                 MoveTowards(eggTarget.position, crawlSpeed);
                 crawlTimer += Time.deltaTime;
                 yield return null;
             }
+
+            if (isCaught) yield break;
 
             // Routine Checkpoint: Stop crawling and stand up to check the Signaller
             currentState = ThiefState.StandingToLook;
@@ -85,11 +100,12 @@ public class ThiefAnimator : MonoBehaviour
             // Give the thief 3 seconds to play crouch_stand_1 and look around in 'looking'
             yield return new WaitForSeconds(3.0f);
 
+            if (isCaught) yield break;
+
             // Check what the Signaller is doing right now
             if (signallerAI != null && signallerAI.IsWavingActive())
             {
                 // DANGER: Signaller is waving! 
-                // We keep IsSpottedOrPausing set to TRUE so the Animator defaults back to 'kneel' -> 'crawl'
                 Debug.Log("Thief: Signaller is waving! Danger detected, looping back to crawl safely.");
                 
                 // Wait for the kneel animation to return them to the floor before starting the loop again
@@ -107,6 +123,7 @@ public class ThiefAnimator : MonoBehaviour
         // ==========================================
         // STEP 3: THE FINAL APPROACH (GRABBING)
         // ==========================================
+        if (isCaught) yield break;
         currentState = ThiefState.AdvancingToEgg;
         
         // Wait for kneel_1 animation to hit the ground completely
@@ -115,6 +132,8 @@ public class ThiefAnimator : MonoBehaviour
         // Sneak the final distance until they arrive directly at the egg nest
         while (Vector3.Distance(transform.position, eggTarget.position) > 0.8f)
         {
+            if (isCaught) yield break;
+
             MoveTowards(eggTarget.position, crawlSpeed);
             yield return null;
         }
@@ -122,15 +141,14 @@ public class ThiefAnimator : MonoBehaviour
         // ==========================================
         // STEP 4: THE END GAME (ESCAPE OR FAIL)
         // ==========================================
-        // The thief is at the egg. Check the Ostrich's proximity one final time.
+        if (isCaught) yield break;
+
+        // Double check proximity one final split second before securing victory
         float distanceToOstrich = Vector3.Distance(transform.position, ostrichTransform.position);
         
         if (distanceToOstrich <= caughtRadius)
         {
-            // Ostrich was too close! Fire the Any State transition
-            isCaught = true;
-            animator.SetTrigger("WasCaught"); // Breaks layout instantly and goes to Caught_Freeze
-            Debug.LogError("GAME OVER: Thief was caught by the Ostrich!");
+            TriggerFailure();
             yield break; 
         }
         else
@@ -145,10 +163,37 @@ public class ThiefAnimator : MonoBehaviour
 
     void Update()
     {
+        // ---> REAL-TIME CONTINUOUS THREAT CHECK <---
+        // This constantly scans distance every frame regardless of what step the Coroutine loop is running.
+        if (!isCaught && ostrichTransform != null)
+        {
+            float continuousDistance = Vector3.Distance(transform.position, ostrichTransform.position);
+            if (continuousDistance <= caughtRadius)
+            {
+                TriggerFailure();
+            }
+        }
+
         // If they successfully stole the egg, continuously sprint toward the escape zone
         if (isRunningAway && !isCaught && escapeTarget != null)
         {
             MoveTowards(escapeTarget.position, runSpeed);
+        }
+    }
+
+    /// <summary>
+    /// Centralized failure process that forces the animator state, kills movement, and handles UI.
+    /// </summary>
+    private void TriggerFailure()
+    {
+        isCaught = true;
+        isRunningAway = false;
+        animator.SetTrigger("WasCaught"); // Breaks layout instantly and goes to Caught_Freeze
+        Debug.LogError("GAME OVER: Thief was caught by the Ostrich!");
+
+        if (levelManager != null)
+        {
+            levelManager.TriggerGameOver();
         }
     }
 
@@ -165,5 +210,19 @@ public class ThiefAnimator : MonoBehaviour
         
         // Translate position forward step-by-step
         transform.position = Vector3.MoveTowards(transform.position, targetGround, speed * Time.deltaTime);
+    }
+
+    void OnEnable()
+    {
+        animator = GetComponent<Animator>();
+        if (animator != null)
+        {
+            animator.Rebind(); // Completely flushes and restarts the animator graph
+            animator.Update(0f); // Forces it to evaluate frame 1 instantly
+        }
+        
+        // Safety reset to make sure movement loops aren't blocked
+        isCaught = false;
+        isRunningAway = false;
     }
 }
