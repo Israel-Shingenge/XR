@@ -30,7 +30,7 @@ public class ThiefAnimator : MonoBehaviour
     [SerializeField] private float initialDelay = 3.0f;   
 
     [Tooltip("If the ostrich gets closer than this distance when checking, it's Game Over.")]
-    [SerializeField] private float caughtRadius = 1.5f;    // Increased default slightly for easier balancing
+    [SerializeField] private float caughtRadius = 0.8f;    // Increased default slightly for easier balancing
 
     private Animator animator;
     private bool isRunningAway = false;
