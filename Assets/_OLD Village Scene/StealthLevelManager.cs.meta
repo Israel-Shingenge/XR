@@ -8,7 +8,9 @@ MonoImporter:
   - signallerIntroModel: {fileID: 919132149155446097, guid: a07a82bb4ce0cda4a86e9043f73a6f2a, type: 3}
   - thiefGameplayModel: {fileID: 919132149155446097, guid: 41bd4caf85ce68a40b8e6c1f2a3c6326, type: 3}
   - signallerGameplayModel: {fileID: 919132149155446097, guid: 9cba5ec3221e3f641be71e135d30077a, type: 3}
+  - ostrichGameplayModel: {fileID: 919132149155446097, guid: 4b1b8da3de2025e42a6223634f2200c6, type: 3}
   - blackoutImage: {instanceID: 0}
+  - gameOverPanel: {instanceID: 0}
   executionOrder: 0
   icon: {instanceID: 0}
   userData: 

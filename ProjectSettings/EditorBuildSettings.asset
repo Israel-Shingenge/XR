@@ -15,4 +15,5 @@ EditorBuildSettings:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
     com.unity.xr.management.loader_settings: {fileID: 11400000, guid: 184af21a124a83a42b567b3a9d7c7ff9, type: 2}
     com.unity.xr.openxr.settings4: {fileID: 11400000, guid: 048412db2d465c34bad71dc2030ee891, type: 2}
+    xr.sdk.mock-hmd.settings: {fileID: 11400000, guid: 96e763f6132e01448a438935b3581c00, type: 2}
   m_UseUCBPForAssetBundles: 0

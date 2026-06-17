@@ -1,7 +1,7 @@
 using System.Collections;
 using UnityEngine;
 using UnityEngine.UI; 
-using UnityEngine.SceneManagement; 
+using UnityEngine.SceneManagement;
 
 public class StealthLevelManager : MonoBehaviour
 {
@@ -12,11 +12,11 @@ public class StealthLevelManager : MonoBehaviour
     [Header("Gameplay Models (Turned OFF at start)")]
     [SerializeField] private GameObject thiefGameplayModel;
     [SerializeField] private GameObject signallerGameplayModel;
-    [SerializeField] private GameObject ostrichGameplayModel; // <-- ADDED THIS: Drag the Ostrich here!
+    [SerializeField] private GameObject ostrichGameplayModel; 
 
     [Header("Cutscene Timing")]
     [Tooltip("Total duration of the introductory walking sequence before fading to the gameplay scene.")]
-    [SerializeField] private float cutsceneDuration = 6.0f; 
+    [SerializeField] private float cutsceneDuration = 6.0f;
 
     [Header("VR Blackout UI Settings")]
     [Tooltip("Drag the pure black UI Image from your Blackout Canvas here.")]
@@ -26,7 +26,7 @@ public class StealthLevelManager : MonoBehaviour
 
     [Header("Game Over UI")]
     [Tooltip("Drag your Game Over UI Text or Panel GameObject here.")]
-    [SerializeField] private GameObject gameOverPanel; 
+    [SerializeField] private GameObject gameOverPanel;
 
     void Start()
     {
@@ -39,8 +39,6 @@ public class StealthLevelManager : MonoBehaviour
         
         if (thiefGameplayModel != null) thiefGameplayModel.SetActive(false);
         if (signallerGameplayModel != null) signallerGameplayModel.SetActive(false);
-        
-        // ---> NEW LINE: Turn off the Ostrich at the very start of the game <---
         if (ostrichGameplayModel != null) ostrichGameplayModel.SetActive(false);
 
         if (blackoutImage != null)
@@ -54,7 +52,7 @@ public class StealthLevelManager : MonoBehaviour
 
     IEnumerator PlayIntroAndSwapModels()
     {
-        yield return null; 
+        yield return null;
 
         Animator thiefIntroAnim = thiefIntroModel != null ? thiefIntroModel.GetComponent<Animator>() : null;
         Animator signallerIntroAnim = signallerIntroModel != null ? signallerIntroModel.GetComponent<Animator>() : null;
@@ -62,13 +60,13 @@ public class StealthLevelManager : MonoBehaviour
         if (thiefIntroAnim != null) thiefIntroAnim.SetTrigger("Walk");
         if (signallerIntroAnim != null) signallerIntroAnim.SetTrigger("Walk");
 
-        yield return new WaitForSeconds(Mathf.Max(0.1f, cutsceneDuration - fadeDuration));
+        yield return new WaitForSecondsRealtime(Mathf.Max(0.1f, cutsceneDuration - fadeDuration));
 
         // PHASE 1: FADE TO BLACK
         float timer = 0f;
         while (timer < fadeDuration)
         {
-            timer += Time.deltaTime;
+            timer += Time.unscaledDeltaTime; // Changed to unscaled
             float alpha = Mathf.Clamp01(timer / fadeDuration);
             if (blackoutImage != null) blackoutImage.color = new Color(0f, 0f, 0f, alpha);
             yield return null;
@@ -77,24 +75,20 @@ public class StealthLevelManager : MonoBehaviour
         // PHASE 2: SYSTEM SWAP (Happens in complete darkness)
         Debug.Log("Level Manager: Performing model swap including Ostrich...");
         
-        // Hide old cutscene actors
         if (thiefIntroModel != null) thiefIntroModel.SetActive(false);
         if (signallerIntroModel != null) signallerIntroModel.SetActive(false);
 
-        // Turn on real gameplay actors
         if (thiefGameplayModel != null) thiefGameplayModel.SetActive(true);
         if (signallerGameplayModel != null) signallerGameplayModel.SetActive(true);
-        
-        // ---> NEW LINE: Wake up the Ostrich right now in the dark! <---
         if (ostrichGameplayModel != null) ostrichGameplayModel.SetActive(true);
 
-        yield return new WaitForSeconds(0.5f);
+        yield return new WaitForSecondsRealtime(0.5f); // Changed to Realtime
 
         // PHASE 3: FADE BACK INTO GAMEPLAY
         timer = 0f;
         while (timer < fadeDuration)
         {
-            timer += Time.deltaTime;
+            timer += Time.unscaledDeltaTime; // Changed to unscaled
             float alpha = Mathf.Clamp01(1.0f - (timer / fadeDuration));
             if (blackoutImage != null) blackoutImage.color = new Color(0f, 0f, 0f, alpha);
             yield return null;
@@ -105,7 +99,7 @@ public class StealthLevelManager : MonoBehaviour
     {
         if (gameOverPanel != null) gameOverPanel.SetActive(true);
         if (blackoutImage != null) blackoutImage.color = new Color(0.4f, 0f, 0f, 0.75f); 
-        Time.timeScale = 0f; 
+        Time.timeScale = 0f;
     }
 
     public void RestartLevel()
